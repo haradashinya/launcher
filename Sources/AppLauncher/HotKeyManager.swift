@@ -1,5 +1,6 @@
 import Carbon
 import AppKit
+import os
 
 /// Registers system-wide Option+1...Option+9 hotkeys via Carbon's
 /// RegisterEventHotKey. Unlike NSEvent global monitors, this does not
@@ -9,9 +10,15 @@ final class HotKeyManager {
 
     static let optionModifier: UInt32 = UInt32(optionKey)
 
+    private static let logger = Logger(subsystem: "com.furodrive.applauncher", category: "HotKeyManager")
+
     private var hotKeyRefs: [EventHotKeyRef] = []
     private var eventHandlerRef: EventHandlerRef?
     private var handler: Handler?
+
+    /// 1-based hotkey indices that failed to register (e.g. because another
+    /// app already claimed that Option+digit combination).
+    private(set) var failedKeyIndices: [Int] = []
 
     private static let keyCodes: [Int] = [
         kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
@@ -58,6 +65,9 @@ final class HotKeyManager {
             )
             if status == noErr, let ref = ref {
                 hotKeyRefs.append(ref)
+            } else {
+                failedKeyIndices.append(i + 1)
+                Self.logger.error("Failed to register hotkey Option+\(i + 1, privacy: .public): OSStatus \(status, privacy: .public)")
             }
         }
     }
